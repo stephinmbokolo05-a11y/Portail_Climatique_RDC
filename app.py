@@ -820,6 +820,122 @@ with tabs[7]:
         )
         st.plotly_chart(fig_fbar, use_container_width=True)
 
+    # --- SOUS-SECTION : ZOOM SUR CHAQUE FACTEUR CLIMATIQUE (CARTES & FIGURES) ---
+    st.markdown("---")
+    st.markdown("### Analyse détaillée des 3 facteurs climatiques pesant sur les récoltes")
+    st.caption("Sélectionnez un facteur pour afficher sa carte choroplèthe dédiée, le classement des 26 provinces et son graphique explicatif.")
+
+    f_tabs = st.tabs([
+        "1. Stress hydrique / Sécheresse (40%)",
+        "2. Choc thermique (35%)",
+        "3. Inondations / Pertes post-récolte (25%)"
+    ])
+
+    # --- FACTEUR 1 : STRESS HYDRIQUE / SÉCHERESSE ---
+    with f_tabs[0]:
+        col_s1, col_s2 = st.columns([1.05, 1.15])
+        with col_s1:
+            st.markdown("**Carte : Stress hydrique / Sécheresse (26 provinces)**")
+            fig_map_sec = px.choropleth_map(
+                df_food, geojson=geojson, locations="Province", featureidkey="properties.NAME_1",
+                color="Stress_Hydrique_Agri", color_continuous_scale="YlOrBr", range_color=[0, 1],
+                hover_data=["Precip_mm", "Score_Secheresse"],
+                map_style="carto-positron", zoom=3.6, center={"lat": -2.8, "lon": 23.6}, opacity=0.84
+            )
+            fig_map_sec.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=440)
+            st.plotly_chart(fig_map_sec, use_container_width=True)
+
+        with col_s2:
+            st.markdown("**Top 10 des provinces les plus exposées au stress hydrique**")
+            df_sec_top = df_food.sort_values("Stress_Hydrique_Agri", ascending=True).tail(10)
+            fig_bar_sec = px.bar(
+                df_sec_top, x="Stress_Hydrique_Agri", y="Province", orientation="h",
+                color="Stress_Hydrique_Agri", color_continuous_scale="YlOrBr",
+                labels={"Stress_Hydrique_Agri": "Indice de stress hydrique (0–1)"}
+            )
+            fig_bar_sec.update_layout(height=440, margin={"r":10,"t":10,"l":10,"b":20}, coloraxis_showscale=False)
+            st.plotly_chart(fig_bar_sec, use_container_width=True)
+
+        st.markdown("**Relation entre pluie annuelle normale (mm) et stress hydrique agricole**")
+        fig_scat_sec = px.scatter(
+            df_food, x="Precip_mm", y="Stress_Hydrique_Agri", text="Province",
+            size="Score_Insecurite_Alim", color="Stress_Hydrique_Agri", color_continuous_scale="YlOrBr",
+            labels={"Precip_mm": "Pluie annuelle normale (mm)", "Stress_Hydrique_Agri": "Stress hydrique (0–1)"}
+        )
+        fig_scat_sec.update_traces(textposition="top center")
+        fig_scat_sec.update_layout(height=360)
+        st.plotly_chart(fig_scat_sec, use_container_width=True)
+
+    # --- FACTEUR 2 : CHOC THERMIQUE ---
+    with f_tabs[1]:
+        col_t1, col_t2 = st.columns([1.05, 1.15])
+        with col_t1:
+            st.markdown("**Carte : Choc thermique agricole (26 provinces)**")
+            fig_map_th = px.choropleth_map(
+                df_food, geojson=geojson, locations="Province", featureidkey="properties.NAME_1",
+                color="Choc_Thermique_Agri", color_continuous_scale="Reds", range_color=[0, 1],
+                hover_data=["Temp_Max_C", "Sen_Temp"],
+                map_style="carto-positron", zoom=3.6, center={"lat": -2.8, "lon": 23.6}, opacity=0.84
+            )
+            fig_map_th.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=440)
+            st.plotly_chart(fig_map_th, use_container_width=True)
+
+        with col_t2:
+            st.markdown("**Top 10 des provinces les plus exposées au choc thermique**")
+            df_th_top = df_food.sort_values("Choc_Thermique_Agri", ascending=True).tail(10)
+            fig_bar_th = px.bar(
+                df_th_top, x="Choc_Thermique_Agri", y="Province", orientation="h",
+                color="Choc_Thermique_Agri", color_continuous_scale="Reds",
+                labels={"Choc_Thermique_Agri": "Indice de choc thermique (0–1)"}
+            )
+            fig_bar_th.update_layout(height=440, margin={"r":10,"t":10,"l":10,"b":20}, coloraxis_showscale=False)
+            st.plotly_chart(fig_bar_th, use_container_width=True)
+
+        st.markdown("**Température maximale vs vitesse de réchauffement (pente de Theil-Sen)**")
+        fig_scat_th = px.scatter(
+            df_food, x="Temp_Max_C", y="Sen_Temp", text="Province",
+            size="Choc_Thermique_Agri", color="Choc_Thermique_Agri", color_continuous_scale="Reds",
+            labels={"Temp_Max_C": "Température max. normale (°C)", "Sen_Temp": "Tendance Theil-Sen (°C/déc.)"}
+        )
+        fig_scat_th.update_traces(textposition="top center")
+        fig_scat_th.update_layout(height=360)
+        st.plotly_chart(fig_scat_th, use_container_width=True)
+
+    # --- FACTEUR 3 : INONDATIONS / PERTES POST-RÉCOLTE ---
+    with f_tabs[2]:
+        col_i1, col_i2 = st.columns([1.05, 1.15])
+        with col_i1:
+            st.markdown("**Carte : Inondations & pertes post-récolte (26 provinces)**")
+            fig_map_in = px.choropleth_map(
+                df_food, geojson=geojson, locations="Province", featureidkey="properties.NAME_1",
+                color="Destruction_Recoltes_Inond", color_continuous_scale="Blues", range_color=[0, 1],
+                hover_data=["Pluie_Extreme_P95", "Score_Inondation"],
+                map_style="carto-positron", zoom=3.6, center={"lat": -2.8, "lon": 23.6}, opacity=0.84
+            )
+            fig_map_in.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=440)
+            st.plotly_chart(fig_map_in, use_container_width=True)
+
+        with col_i2:
+            st.markdown("**Top 10 des provinces les plus exposées aux inondations**")
+            df_in_top = df_food.sort_values("Destruction_Recoltes_Inond", ascending=True).tail(10)
+            fig_bar_in = px.bar(
+                df_in_top, x="Destruction_Recoltes_Inond", y="Province", orientation="h",
+                color="Destruction_Recoltes_Inond", color_continuous_scale="Blues",
+                labels={"Destruction_Recoltes_Inond": "Indice d'inondation / pertes (0–1)"}
+            )
+            fig_bar_in.update_layout(height=440, margin={"r":10,"t":10,"l":10,"b":20}, coloraxis_showscale=False)
+            st.plotly_chart(fig_bar_in, use_container_width=True)
+
+        st.markdown("**Pluies extrêmes (P95) vs risque de destruction des récoltes**")
+        fig_scat_in = px.scatter(
+            df_food, x="Pluie_Extreme_P95", y="Destruction_Recoltes_Inond", text="Province",
+            size="Score_Insecurite_Alim", color="Destruction_Recoltes_Inond", color_continuous_scale="Blues",
+            labels={"Pluie_Extreme_P95": "Pluie extrême P95 (mm/j)", "Destruction_Recoltes_Inond": "Risque inondation (0–1)"}
+        )
+        fig_scat_in.update_traces(textposition="top center")
+        fig_scat_in.update_layout(height=360)
+        st.plotly_chart(fig_scat_in, use_container_width=True)
+
     # --- MATRICE + TRAJECTOIRE PROSPECTIVE ---
     cm_f1, cm_f2 = st.columns(2)
     with cm_f1:
