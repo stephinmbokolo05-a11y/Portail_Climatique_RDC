@@ -115,7 +115,7 @@ with c_hero2:
     <div style="padding: 2.2rem 1rem 1rem 1rem; color:#475569; font-size:0.95rem; line-height:1.5;">
         Observations satellitaires et réanalyses <b>CHIRPS & ERA5-Land (1981–2024)</b> et projections multi-modèles 
         <b>NASA NEX-GDDP-CMIP6 (SSP2-4.5 & SSP5-8.5, 2026–2040)</b> pour les 26 provinces de la RDC. 
-        Indices climatiques, pentes de Theil-Sen testées par Mann-Kendall, scores composites de risque et analyse sectorielle (One Health & MNT).
+        Indices climatiques, pentes de Theil-Sen testées par Mann-Kendall, scores composites de risque et analyse sectorielle (One Health, MNT & Sécurité Alimentaire).
     </div>
     """, unsafe_allow_html=True)
 
@@ -130,7 +130,7 @@ with st.container(border=True):
     with top_ctrl2:
         scen_choice = st.radio("SCÉNARIO CMIP6 (2026–2040)", ["SSP2-4.5", "SSP5-8.5"], horizontal=True)
     with top_ctrl3:
-        st.markdown(f"<div style='text-align:right; font-size:0.82rem; color:#64748b; padding-top:1rem;'>26 provinces · 60 ans (1981–2040)<br>Normale de référence 1991–2020 · v2.6</div>", unsafe_allow_html=True)
+        st.markdown(f"<div style='text-align:right; font-size:0.82rem; color:#64748b; padding-top:1rem;'>26 provinces · 60 ans (1981–2040)<br>Normale de référence 1991–2020 · v2.7</div>", unsafe_allow_html=True)
 
     st.markdown("<div style='font-size:0.78rem; font-weight:700; color:#1d5fa7; margin-top:0.5rem;'>ÉCHELLE D'ANALYSE (CLIQUER SUR UN TERRITOIRE)</div>", unsafe_allow_html=True)
     territoires = ["Ensemble de la RDC"] + sorted(df_atlas["Province"].unique().tolist())
@@ -172,7 +172,8 @@ tabs = st.tabs([
     "PROJECTIONS & PROBLÈMES (2026–2040)",
     "CLIMAT & SANTÉ",
     "MÉTHODES & EXPORTS",
-    "CLIMAT & MNT"
+    "CLIMAT & MNT",
+    "SÉCURITÉ ALIMENTAIRE"
 ])
 
 # ==============================================================================
@@ -719,6 +720,148 @@ with tabs[6]:
         )
         fig_map_alerte.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=480)
         st.plotly_chart(fig_map_alerte, use_container_width=True)
+
+# ==============================================================================
+# ONGLET 8 : RISQUE D'INSÉCURITÉ ALIMENTAIRE & CHANGEMENT CLIMATIQUE
+# ==============================================================================
+with tabs[7]:
+    # --- CALCUL DES INDICES AGRO-CLIMATIQUES (26 PROVINCES) ---
+    df_food = df_atlas.copy()
+    df_food["Stress_Hydrique_Agri"] = (
+        0.65 * df_food["Score_Secheresse"] + 0.35 * (1 - df_food["Precip_mm"].rank(pct=True))
+    )
+    df_food["Choc_Thermique_Agri"] = (
+        0.60 * df_food["Score_Thermique"] + 0.40 * df_food["Sen_Temp"].rank(pct=True)
+    )
+    df_food["Destruction_Recoltes_Inond"] = df_food["Score_Inondation"]
+    df_food["Score_Insecurite_Alim"] = (
+        0.40 * df_food["Stress_Hydrique_Agri"]
+        + 0.35 * df_food["Choc_Thermique_Agri"]
+        + 0.25 * df_food["Destruction_Recoltes_Inond"]
+    )
+    df_food["Statut_Agri"] = df_food["Score_Insecurite_Alim"].apply(
+        lambda x: "CRITIQUE" if x >= 0.65 else ("VULNÉRABLE" if x >= 0.45 else "MODÉRÉ")
+    )
+
+    if prov_sel == "Ensemble de la RDC":
+        food_cur = df_food.mean(numeric_only=True)
+    else:
+        food_cur = df_food[df_food["Province"] == prov_sel].iloc[0]
+
+    score_food_val = food_cur["Score_Insecurite_Alim"]
+    if score_food_val >= 0.65:
+        f_label, f_color = "CRITIQUE", "#dc2626"
+    elif score_food_val >= 0.45:
+        f_label, f_color = "VULNÉRABLE", "#d97706"
+    else:
+        f_label, f_color = "MODÉRÉ", "#059669"
+
+    delta_p_food = ((proj_sub["Precip_Proj_mm"].mean() - norm_sub["Precip_mm"]) / norm_sub["Precip_mm"]) * 100
+    delta_t_food = proj_sub["Temp_Proj_C"].iloc[-1] - norm_sub["Temp_Moy_C"]
+
+    # --- BANDEAU HÉROS ---
+    st.markdown(f"""
+    <div style="background: linear-gradient(135deg, #14532d 0%, #166534 55%, #0f766e 100%);
+                color: white; padding: 1.5rem 2rem; border-radius: 12px; margin-bottom: 0.6rem;">
+        <div style="font-size:0.75rem; letter-spacing:0.1em; opacity:0.85; font-weight:700;">
+            SÉCURITÉ ALIMENTAIRE & RÉSILIENCE AGRICOLE · RÉPUBLIQUE DÉMOCRATIQUE DU CONGO
+        </div>
+        <h2 style="margin:0.35rem 0 0.4rem 0; color:white; font-size:1.85rem; font-weight:800;">
+            Risque climatique et insécurité alimentaire en RDC
+        </h2>
+        <div style="font-size:0.93rem; opacity:0.92; max-width:900px;">
+            Exposition des cultures vivrières (manioc, maïs, riz, haricot) au stress hydrique, aux chocs thermiques
+            et aux inondations destructrices ({prov_sel} · Scénario {scen_choice} · Horizon 2026–2040).
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # --- KPIs ---
+    fk1, fk2, fk3, fk4 = st.columns(4)
+    fk1.markdown(f"""<div class="kpi-card"><div class="kpi-label">Score Risque Insécurité Alimentaire</div>
+        <div class="kpi-val">{score_food_val:.2f} / 1.0</div>
+        <div class="kpi-sub">Indice composite agro-climatique</div></div>""", unsafe_allow_html=True)
+    fk2.markdown(f"""<div class="kpi-card"><div class="kpi-label">Niveau de Vulnérabilité</div>
+        <div class="kpi-val" style="color:{f_color};">{f_label}</div>
+        <div class="kpi-sub">Pression sur les rendements vivriers</div></div>""", unsafe_allow_html=True)
+    fk3.markdown(f"""<div class="kpi-card"><div class="kpi-label">Évolution Pluie 2026–2040</div>
+        <div class="kpi-val" style="color:#1d5fa7;">{delta_p_food:+.1f}%</div>
+        <div class="kpi-sub">vs normale 1991–2020 ({scen_choice})</div></div>""", unsafe_allow_html=True)
+    fk4.markdown(f"""<div class="kpi-card"><div class="kpi-label">Surcharge Thermique Cultures (2040)</div>
+        <div class="kpi-val" style="color:#dc2626;">+{delta_t_food:.2f} °C</div>
+        <div class="kpi-sub">Tmax normale : {norm_sub['Temp_Max_C']:.1f} °C</div></div>""", unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    # --- CARTE + BARRES EMPILÉES ---
+    cf1, cf2 = st.columns([1.05, 1.15])
+    with cf1:
+        st.markdown("**Carte du risque d'insécurité alimentaire climatique (26 provinces)**")
+        fig_food_map = px.choropleth_map(
+            df_food, geojson=geojson, locations="Province", featureidkey="properties.NAME_1",
+            color="Score_Insecurite_Alim", color_continuous_scale="YlOrRd", range_color=[0.2, 0.85],
+            hover_data=["Stress_Hydrique_Agri", "Choc_Thermique_Agri", "Destruction_Recoltes_Inond", "Statut_Agri"],
+            map_style="carto-positron", zoom=3.6, center={"lat": -2.8, "lon": 23.6}, opacity=0.84
+        )
+        fig_food_map.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=490)
+        st.plotly_chart(fig_food_map, use_container_width=True)
+
+    with cf2:
+        st.markdown("**Les 3 facteurs climatiques pesant sur les récoltes par province**")
+        df_food_s = df_food.sort_values("Score_Insecurite_Alim", ascending=True)
+        fig_fbar = go.Figure()
+        fig_fbar.add_trace(go.Bar(y=df_food_s["Province"], x=df_food_s["Stress_Hydrique_Agri"] * 0.40, name="Stress hydrique / Sécheresse (40%)", orientation="h", marker_color="#d97706"))
+        fig_fbar.add_trace(go.Bar(y=df_food_s["Province"], x=df_food_s["Choc_Thermique_Agri"] * 0.35, name="Choc thermique (35%)", orientation="h", marker_color="#dc2626"))
+        fig_fbar.add_trace(go.Bar(y=df_food_s["Province"], x=df_food_s["Destruction_Recoltes_Inond"] * 0.25, name="Inondations / Pertes post-récolte (25%)", orientation="h", marker_color="#1d5fa7"))
+        fig_fbar.update_layout(
+            barmode="stack", height=510, margin={"r":10,"t":10,"l":10,"b":20},
+            xaxis_title="Contribution au score d'insécurité alimentaire",
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0)
+        )
+        st.plotly_chart(fig_fbar, use_container_width=True)
+
+    # --- MATRICE + TRAJECTOIRE PROSPECTIVE ---
+    cm_f1, cm_f2 = st.columns(2)
+    with cm_f1:
+        st.markdown("**Matrice agro-climatique : Pluviométrie vs Température max.**")
+        fig_fscat = px.scatter(
+            df_food, x="Precip_mm", y="Temp_Max_C", size="Score_Insecurite_Alim",
+            color="Statut_Agri", hover_name="Province",
+            color_discrete_map={"CRITIQUE": "#dc2626", "VULNÉRABLE": "#d97706", "MODÉRÉ": "#059669"},
+            labels={"Precip_mm": "Pluie annuelle normale (mm)", "Temp_Max_C": "Température max. (°C)"},
+            title="Provinces exposées au déficit hydrique et à la chaleur"
+        )
+        fig_fscat.update_layout(height=420)
+        st.plotly_chart(fig_fscat, use_container_width=True)
+
+    with cm_f2:
+        st.markdown(f"**Trajectoire du stress agro-climatique (2026–2040) — {prov_sel}**")
+        proj_f = proj_sub.copy()
+        proj_f["Indice_Pression_Agri"] = (
+            (norm_sub["Precip_mm"] / proj_f["Precip_Proj_mm"]) * 50
+            + (((proj_f["Temp_Proj_C"] - norm_sub["Temp_Moy_C"]) * 12) + 50)
+        )
+        fig_fline = go.Figure()
+        fig_fline.add_trace(go.Scatter(
+            x=proj_f["Annee"], y=proj_f["Indice_Pression_Agri"],
+            mode="lines+markers", name=f"Pression agro-climatique ({scen_choice})",
+            line=dict(color="#15803d", width=3)
+        ))
+        fig_fline.add_hline(y=100, line_dash="dash", line_color="#64748b", annotation_text="Référence 1991–2020 (Base 100)")
+        fig_fline.update_layout(height=420, yaxis_title="Indice de pression (Base 100)")
+        st.plotly_chart(fig_fline, use_container_width=True)
+
+    # --- EXPORT CSV ---
+    csv_food = df_food[[
+        "Province", "Precip_mm", "Temp_Max_C", "Stress_Hydrique_Agri",
+        "Choc_Thermique_Agri", "Destruction_Recoltes_Inond", "Score_Insecurite_Alim", "Statut_Agri"
+    ]].to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
+    st.download_button(
+        label="📥 Télécharger la base provinciale Sécurité Alimentaire & Climat (CSV)",
+        data=csv_food,
+        file_name="Atlas_RDC_Securite_Alimentaire_26_Provinces.csv",
+        mime="text/csv"
+    )
 
 st.markdown("---")
 st.markdown("""
