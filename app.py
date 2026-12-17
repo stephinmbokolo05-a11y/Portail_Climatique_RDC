@@ -96,7 +96,7 @@ st.markdown(f"""
 # --- BANDEAU SUPÉRIEUR ---
 st.markdown(f"""
 <div style="background:{accent_blue}; color:white; padding:6px 20px; font-size:0.78rem; letter-spacing:0.06em; display:flex; justify-content:space-between; border-radius:4px;">
-    <span>Ir. STEPHIN MBOKOLO · PORTAIL CLIMATIQUE NATIONAL RDC</span>
+    <span>IR. MSC STEPHIN MBOKOLO MBAKA · PORTAIL CLIMATIQUE NATIONAL RDC</span>
     <span>NORMALES 1991–2020 · OBSERVATIONS 1981–2024 · PROJECTIONS CMIP6 2026–2040</span>
 </div>
 """, unsafe_allow_html=True)
@@ -115,7 +115,7 @@ with c_hero2:
     <div style="padding: 2.2rem 1rem 1rem 1rem; color:#475569; font-size:0.95rem; line-height:1.5;">
         Observations satellitaires et réanalyses <b>CHIRPS & ERA5-Land (1981–2024)</b> et projections multi-modèles 
         <b>NASA NEX-GDDP-CMIP6 (SSP2-4.5 & SSP5-8.5, 2026–2040)</b> pour les 26 provinces de la RDC. 
-        Indices climatiques, pentes de Theil-Sen testées par Mann-Kendall, scores composites de risque et analyse sectorielle.
+        Indices climatiques, pentes de Theil-Sen testées par Mann-Kendall, scores composites de risque et analyse sectorielle (One Health & MNT).
     </div>
     """, unsafe_allow_html=True)
 
@@ -130,7 +130,7 @@ with st.container(border=True):
     with top_ctrl2:
         scen_choice = st.radio("SCÉNARIO CMIP6 (2026–2040)", ["SSP2-4.5", "SSP5-8.5"], horizontal=True)
     with top_ctrl3:
-        st.markdown(f"<div style='text-align:right; font-size:0.82rem; color:#64748b; padding-top:1rem;'>26 provinces · 60 ans (1981–2040)<br>Normale de référence 1991–2020 · v2.5</div>", unsafe_allow_html=True)
+        st.markdown(f"<div style='text-align:right; font-size:0.82rem; color:#64748b; padding-top:1rem;'>26 provinces · 60 ans (1981–2040)<br>Normale de référence 1991–2020 · v2.6</div>", unsafe_allow_html=True)
 
     st.markdown("<div style='font-size:0.78rem; font-weight:700; color:#1d5fa7; margin-top:0.5rem;'>ÉCHELLE D'ANALYSE (CLIQUER SUR UN TERRITOIRE)</div>", unsafe_allow_html=True)
     territoires = ["Ensemble de la RDC"] + sorted(df_atlas["Province"].unique().tolist())
@@ -171,7 +171,8 @@ tabs = st.tabs([
     "CLIMAT OBSERVÉ (1981–2024)",
     "PROJECTIONS & PROBLÈMES (2026–2040)",
     "CLIMAT & SANTÉ",
-    "MÉTHODES & EXPORTS"
+    "MÉTHODES & EXPORTS",
+    "CLIMAT & MNT"
 ])
 
 # ==============================================================================
@@ -260,14 +261,12 @@ with tabs[0]:
     df_sen_plot = df_atlas.sort_values(col_val, ascending=True)
     fig_forest = go.Figure()
 
-    # Lignes d'intervalle de confiance à 95%
     for _, row in df_sen_plot.iterrows():
         fig_forest.add_trace(go.Scatter(
             x=[row[col_low], row[col_high]], y=[row["Province"], row["Province"]],
             mode="lines", line=dict(color="#94a3b8", width=2), showlegend=False, hoverinfo="skip"
         ))
 
-    # Points pleins (p < 0.05) vs cercles vides (non significatif)
     sig_df = df_sen_plot[df_sen_plot[col_p] < 0.05]
     nonsig_df = df_sen_plot[df_sen_plot[col_p] >= 0.05]
 
@@ -334,7 +333,6 @@ with tabs[3]:
         st.plotly_chart(fig_comp_scen, use_container_width=True)
 
     with c_p2:
-        # Indices normalisés Base 100 = Normale 1991-2020 (Calibrés)
         proj_risk = proj_sub.copy()
         proj_risk["Crues_Inondations"] = (proj_risk["Pluie_Ext_Proj"] / norm_sub["Pluie_Extreme_P95"]) * 100
         proj_risk["Stress_Thermique"] = ((proj_risk["Temp_Proj_C"] - norm_sub["Temp_Moy_C"]) * 15) + 100
@@ -394,7 +392,7 @@ with tabs[4]:
     """)
 
 # ==============================================================================
-# ONGLET 6 : MÉTHODES & EXPORTS DIRECTS (D:\Portail_Climatique_RDC\exports)
+# ONGLET 6 : MÉTHODES & EXPORTS DIRECTS
 # ==============================================================================
 with tabs[5]:
     st.markdown("<div class='section-title'>Méthodologie & Exportation des Bases de Données</div>", unsafe_allow_html=True)
@@ -407,22 +405,145 @@ with tabs[5]:
 
     c_exp1, c_exp2 = st.columns(2)
     with c_exp1:
-        if st.button("💾 Sauvegarder le tableau complet des 26 provinces (CSV)"):
-            path_all = os.path.join(EXPORT_DIR, "Atlas_Climatique_RDC_26_Provinces.csv")
-            df_atlas.to_csv(path_all, index=False, encoding="utf-8-sig")
-            st.success(f"Fichier enregistré dans : `{path_all}`")
+        csv_atlas = df_atlas.to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
+        st.download_button(
+            label="📥 Télécharger le tableau complet des 26 provinces (CSV)",
+            data=csv_atlas,
+            file_name="Atlas_Climatique_RDC_26_Provinces.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
     with c_exp2:
-        if st.button(f"💾 Sauvegarder les projections 2026–2040 ({prov_sel})"):
-            path_p = os.path.join(EXPORT_DIR, f"Projections_2026_2040_{prov_sel.replace(' ', '_')}.csv")
-            proj_sub.to_csv(path_p, index=False, encoding="utf-8-sig")
-            st.success(f"Fichier enregistré dans : `{path_p}`")
+        csv_proj = proj_sub.to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
+        st.download_button(
+            label=f"📥 Télécharger les projections 2026–2040 ({prov_sel})",
+            data=csv_proj,
+            file_name=f"Projections_2026_2040_{prov_sel.replace(' ', '_')}.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
 
+# ==============================================================================
+# ONGLET 7 : CLIMAT & MNT (MALADIES NON TRANSMISSIBLES)
+# ==============================================================================
+with tabs[6]:
+    st.markdown(f"<div class='section-title'>Climat & Maladies Non Transmissibles (MNT) — {prov_sel}</div>", unsafe_allow_html=True)
+    st.caption("Analyse du risque climatique associé aux affections cardiovasculaires, rénales et respiratoires (chaleur extrême, stress thermique et déficit hydrique/poussières).")
+
+    # Calcul des scores MNT pour les 26 provinces à partir des données déjà chargées
+    df_mnt = df_atlas.copy()
+    df_mnt["Risque_Cardio_Renal"] = (
+        0.5 * df_mnt["Score_Thermique"] +
+        0.5 * df_mnt["Sen_Temp"].rank(pct=True)
+    )
+    df_mnt["Risque_Respiratoire"] = (
+        0.6 * df_mnt["Score_Secheresse"] +
+        0.4 * df_mnt["Temp_Max_C"].rank(pct=True)
+    )
+    df_mnt["Score_MNT"] = 0.55 * df_mnt["Risque_Cardio_Renal"] + 0.45 * df_mnt["Risque_Respiratoire"]
+
+    # Sélection du niveau de vigilance pour la province active
+    if prov_sel == "Ensemble de la RDC":
+        mnt_cur = df_mnt.mean(numeric_only=True)
+    else:
+        mnt_cur = df_mnt[df_mnt["Province"] == prov_sel].iloc[0]
+
+    delta_t_mnt = proj_sub["Temp_Proj_C"].iloc[-1] - norm_sub["Temp_Moy_C"]
+    score_mnt_val = mnt_cur["Score_MNT"]
+
+    if score_mnt_val >= 0.65:
+        vig_label, vig_color = "CRITIQUE", "#dc2626"
+    elif score_mnt_val >= 0.45:
+        vig_label, vig_color = "VIGILANCE", "#d97706"
+    else:
+        vig_label, vig_color = "MODÉRÉ", "#059669"
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.markdown(f"""<div class="kpi-card"><div class="kpi-label">Score Vulnérabilité Climat–MNT</div>
+        <div class="kpi-val">{score_mnt_val:.2f} / 1.0</div>
+        <div class="kpi-sub">Indice composite thermique & sec</div></div>""", unsafe_allow_html=True)
+
+    m2.markdown(f"""<div class="kpi-card"><div class="kpi-label">Niveau de Vigilance Chaleur</div>
+        <div class="kpi-val" style="color:{vig_color};">{vig_label}</div>
+        <div class="kpi-sub">Risque AVC, hypertension & rénal</div></div>""", unsafe_allow_html=True)
+
+    m3.markdown(f"""<div class="kpi-card"><div class="kpi-label">Risque Respiratoire (Poussières/Feux)</div>
+        <div class="kpi-val">{mnt_cur['Risque_Respiratoire']:.2f} / 1.0</div>
+        <div class="kpi-sub">Exacerbation asthme & BPCO</div></div>""", unsafe_allow_html=True)
+
+    m4.markdown(f"""<div class="kpi-card"><div class="kpi-label">Surcharge thermique 2040 ({scen_choice})</div>
+        <div class="kpi-val" style="color:#dc2626;">+{delta_t_mnt:.2f} °C</div>
+        <div class="kpi-sub">Tmax normale : {norm_sub['Temp_Max_C']:.1f} °C</div></div>""", unsafe_allow_html=True)
+
+    st.markdown("""<div class="method-note">
+    ℹ️ <b>Double fardeau sanitaire en RDC :</b> En plus des maladies infectieuses climato-sensibles (choléra, paludisme), 
+    la hausse des températures maximales et l'allongement des épisodes secs accentuent les <b>Maladies Non Transmissibles (MNT)</b> : 
+    déshydratation et insuffisance rénale chronique, décompensation cardiovasculaire (hypertension, AVC) et affections respiratoires liées aux poussières et feux de brousse.
+    </div>""", unsafe_allow_html=True)
+
+    cm1, cm2 = st.columns([1.05, 1.15])
+    with cm1:
+        st.markdown("**Cartographie de la vulnérabilité Climat–MNT (26 provinces)**")
+        fig_mnt_map = px.choropleth_map(
+            df_mnt, geojson=geojson, locations="Province", featureidkey="properties.NAME_1",
+            color="Score_MNT", color_continuous_scale="OrRd", range_color=[0.2, 0.85],
+            map_style="carto-positron", zoom=3.6, center={"lat": -2.8, "lon": 23.6}, opacity=0.82
+        )
+        fig_mnt_map.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=480)
+        st.plotly_chart(fig_mnt_map, use_container_width=True)
+
+    with cm2:
+        st.markdown("**Composantes du risque MNT par province (Cardio-Rénal · Respiratoire)**")
+        df_mnt_sorted = df_mnt.sort_values("Score_MNT", ascending=True)
+        fig_mnt_bar = go.Figure()
+        fig_mnt_bar.add_trace(go.Bar(
+            y=df_mnt_sorted["Province"], x=df_mnt_sorted["Risque_Cardio_Renal"],
+            name="Stress thermique (Cardio-Rénal)", orientation="h", marker_color="#dc2626"
+        ))
+        fig_mnt_bar.add_trace(go.Bar(
+            y=df_mnt_sorted["Province"], x=df_mnt_sorted["Risque_Respiratoire"],
+            name="Sécheresse & poussières (Respiratoire)", orientation="h", marker_color="#d97706"
+        ))
+        fig_mnt_bar.update_layout(
+            barmode="stack", height=500, margin={"r":10,"t":10,"l":10,"b":20},
+            xaxis_title="Indice combiné de vulnérabilité MNT",
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0)
+        )
+        st.plotly_chart(fig_mnt_bar, use_container_width=True)
+
+    st.markdown(f"**Trajectoire prospective de l'exposition thermique liée aux MNT (2026–2040) — {prov_sel}**")
+    fig_mnt_proj = go.Figure()
+    base_t = norm_sub["Temp_Moy_C"]
+    fig_mnt_proj.add_trace(go.Scatter(
+        x=proj_245["Annee"],
+        y=((proj_245["Temp_Proj_C"] - base_t) * 15) + 100,
+        name="CMIP6 SSP2-4.5 (modéré)", line=dict(color="#059669", width=3)
+    ))
+    fig_mnt_proj.add_trace(go.Scatter(
+        x=proj_585["Annee"],
+        y=((proj_585["Temp_Proj_C"] - base_t) * 15) + 100,
+        name="CMIP6 SSP5-8.5 (critique)", line=dict(color="#dc2626", width=3, dash="dot")
+    ))
+    fig_mnt_proj.add_hline(y=100, line_dash="dash", line_color="#64748b", annotation_text="Référence 1991–2020 (Base 100)")
+    fig_mnt_proj.update_layout(
+        height=340, yaxis_title="Indice d'exposition thermique (Base 100)",
+        margin={"r":20,"t":20,"l":10,"b":20}
+    )
+    st.plotly_chart(fig_mnt_proj, use_container_width=True)
+
+    csv_mnt = df_mnt[["Province", "Temp_Moy_C", "Temp_Max_C", "Sen_Temp", "Risque_Cardio_Renal", "Risque_Respiratoire", "Score_MNT"]].to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
+    st.download_button(
+        label="📥 Télécharger la base provinciale Climat & MNT (CSV)",
+        data=csv_mnt,
+        file_name="Atlas_RDC_Climat_MNT_26_Provinces.csv",
+        mime="text/csv"
+    )
 
 st.markdown("---")
 st.markdown("""
 <div style="display:flex; justify-content:space-between; align-items:center; color:#475569; font-size:0.88rem; padding-bottom:1.5rem;">
     <div>
-        <b style="color:#0f172a; font-size:1rem;">Ir. Stephin Mbokolo</b><br>
+        <b style="color:#0f172a; font-size:1rem;">Ir. MSc Stephin Mbokolo Mbaka</b><br>
         Modélisation Appliquée en Santé Globale, Changement Climatique & Sciences de l'Environnement · RDC<br>
         <i>Source : CHIRPS v2.0 & ERA5-Land (1981–2024), Normale OMM (1991–2020), Projections NASA NEX-GDDP-CMIP6 (2026–2040).</i>
     </div>
