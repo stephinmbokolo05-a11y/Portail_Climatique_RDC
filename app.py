@@ -424,25 +424,23 @@ with tabs[5]:
         )
 
 # ==============================================================================
-# ONGLET 7 : CLIMAT & MNT (MALADIES NON TRANSMISSIBLES)
+# ONGLET 7 : CLIMAT & MNT (VERSION ENRICHIE — STYLE ÉDITORIAL & MULTI-VISUALISATIONS)
 # ==============================================================================
 with tabs[6]:
-    st.markdown(f"<div class='section-title'>Climat & Maladies Non Transmissibles (MNT) — {prov_sel}</div>", unsafe_allow_html=True)
-    st.caption("Analyse du risque climatique associé aux affections cardiovasculaires, rénales et respiratoires (chaleur extrême, stress thermique et déficit hydrique/poussières).")
-
-    # Calcul des scores MNT pour les 26 provinces à partir des données déjà chargées
+    # --- CALCUL DES INDICES MNT POUR LES 26 PROVINCES ---
     df_mnt = df_atlas.copy()
     df_mnt["Risque_Cardio_Renal"] = (
-        0.5 * df_mnt["Score_Thermique"] +
-        0.5 * df_mnt["Sen_Temp"].rank(pct=True)
+        0.55 * df_mnt["Score_Thermique"] + 0.45 * df_mnt["Sen_Temp"].rank(pct=True)
     )
     df_mnt["Risque_Respiratoire"] = (
-        0.6 * df_mnt["Score_Secheresse"] +
-        0.4 * df_mnt["Temp_Max_C"].rank(pct=True)
+        0.60 * df_mnt["Score_Secheresse"] + 0.40 * df_mnt["Temp_Max_C"].rank(pct=True)
     )
-    df_mnt["Score_MNT"] = 0.55 * df_mnt["Risque_Cardio_Renal"] + 0.45 * df_mnt["Risque_Respiratoire"]
+    df_mnt["Risque_Hydrique_Inond"] = df_mnt["Score_Inondation"]
+    df_mnt["Score_MNT"] = (
+        0.55 * df_mnt["Risque_Cardio_Renal"] + 0.45 * df_mnt["Risque_Respiratoire"]
+    )
+    df_mnt["Indice_Chaleur_Estime"] = (df_mnt["Temp_Max_C"] + 1.8).round(1)
 
-    # Sélection du niveau de vigilance pour la province active
     if prov_sel == "Ensemble de la RDC":
         mnt_cur = df_mnt.mean(numeric_only=True)
     else:
@@ -458,86 +456,207 @@ with tabs[6]:
     else:
         vig_label, vig_color = "MODÉRÉ", "#059669"
 
-    m1, m2, m3, m4 = st.columns(4)
-    m1.markdown(f"""<div class="kpi-card"><div class="kpi-label">Score Vulnérabilité Climat–MNT</div>
-        <div class="kpi-val">{score_mnt_val:.2f} / 1.0</div>
-        <div class="kpi-sub">Indice composite thermique & sec</div></div>""", unsafe_allow_html=True)
+    # --- BANDEAU HÉROS AUX COULEURS DE LA RDC (BLEU / JAUNE / ROUGE) ---
+    st.markdown(f"""
+    <div style="background: linear-gradient(135deg, #003366 0%, #0b4f8c 55%, #1d5fa7 100%);
+                color: white; padding: 1.5rem 2rem; border-radius: 12px; margin-bottom: 0.4rem;">
+        <div style="font-size:0.75rem; letter-spacing:0.1em; opacity:0.85; font-weight:700;">
+            OBSERVATOIRE CLIMAT & MALADIES NON TRANSMISSIBLES · RÉPUBLIQUE DÉMOCRATIQUE DU CONGO
+        </div>
+        <h2 style="margin:0.35rem 0 0.4rem 0; color:white; font-size:1.85rem; font-weight:800;">
+            Climat et MNT en RDC : anticiper plutôt que subir
+        </h2>
+        <div style="font-size:0.93rem; opacity:0.92; max-width:900px;">
+            Fardeau thermique, facteurs de risque, stress cardiovasculaire et rénal, vulnérabilité respiratoire et risques croisés
+            pour les 26 provinces ({prov_sel} · Scénario {scen_choice} · Horizon 2026–2040).
+        </div>
+        <div style="display:flex; height:5px; width:100%; margin-top:1.1rem; border-radius:3px; overflow:hidden;">
+            <div style="flex:1; background:#007FFF;"></div>
+            <div style="flex:0.35; background:#F7D618;"></div>
+            <div style="flex:1; background:#CE1021;"></div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
-    m2.markdown(f"""<div class="kpi-card"><div class="kpi-label">Niveau de Vigilance Chaleur</div>
-        <div class="kpi-val" style="color:{vig_color};">{vig_label}</div>
-        <div class="kpi-sub">Risque AVC, hypertension & rénal</div></div>""", unsafe_allow_html=True)
+    # --- CARTE CAUSALE "ANTICIPER, C'EST SOIGNER AVANT" (5 ÉTAPES) ---
+    st.markdown("""
+    <div style="background: linear-gradient(120deg, #0f172a 0%, #1e3a5f 60%, #785a10 100%);
+                padding: 1.3rem 1.5rem; border-radius: 12px; margin: 0.8rem 0 1.2rem 0; color: white;">
+        <div style="font-size:1.35rem; font-weight:800; margin-bottom:0.25rem;">
+            Anticiper, c'est soigner avant.
+        </div>
+        <div style="font-size:0.88rem; opacity:0.88; margin-bottom:1rem;">
+            La chaleur et les poussières/fumées frappent le cœur, les vaisseaux, les reins et les poumons :
+            les organes mêmes des maladies non transmissibles. Ces données montrent où et quand agir.
+        </div>
+        <div style="display:grid; grid-template-columns: repeat(5, 1fr); gap:10px;">
+            <div style="background:rgba(255,255,255,0.09); border:1px solid rgba(255,255,255,0.18); border-radius:8px; padding:10px;">
+                <span style="background:#facc15; color:#0f172a; font-weight:800; border-radius:50%; padding:2px 7px; font-size:0.75rem;">1</span>
+                <div style="font-weight:700; margin-top:6px;">Climat</div>
+                <div style="font-size:0.76rem; opacity:0.82;">Chaleur, sécheresse, extrêmes P95</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.09); border:1px solid rgba(255,255,255,0.18); border-radius:8px; padding:10px;">
+                <span style="background:#facc15; color:#0f172a; font-weight:800; border-radius:50%; padding:2px 7px; font-size:0.75rem;">2</span>
+                <div style="font-weight:700; margin-top:6px;">Exposition</div>
+                <div style="font-size:0.76rem; opacity:0.82;">26 provinces, urbain & rural</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.09); border:1px solid rgba(255,255,255,0.18); border-radius:8px; padding:10px;">
+                <span style="background:#facc15; color:#0f172a; font-weight:800; border-radius:50%; padding:2px 7px; font-size:0.75rem;">3</span>
+                <div style="font-weight:700; margin-top:6px;">Organes</div>
+                <div style="font-size:0.76rem; opacity:0.82;">Cœur, vaisseaux, reins, poumons</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.09); border:1px solid rgba(255,255,255,0.18); border-radius:8px; padding:10px;">
+                <span style="background:#facc15; color:#0f172a; font-weight:800; border-radius:50%; padding:2px 7px; font-size:0.75rem;">4</span>
+                <div style="font-weight:700; margin-top:6px;">Patients MNT</div>
+                <div style="font-size:0.76rem; opacity:0.82;">Hypertension, diabète, BPCO, AVC</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.09); border:1px solid rgba(255,255,255,0.18); border-radius:8px; padding:10px;">
+                <span style="background:#facc15; color:#0f172a; font-weight:800; border-radius:50%; padding:2px 7px; font-size:0.75rem;">5</span>
+                <div style="font-weight:700; margin-top:6px;">Action</div>
+                <div style="font-size:0.76rem; opacity:0.82;">Alerte, conseil, suivi adapté</div>
+            </div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
-    m3.markdown(f"""<div class="kpi-card"><div class="kpi-label">Risque Respiratoire (Poussières/Feux)</div>
-        <div class="kpi-val">{mnt_cur['Risque_Respiratoire']:.2f} / 1.0</div>
-        <div class="kpi-sub">Exacerbation asthme & BPCO</div></div>""", unsafe_allow_html=True)
-
-    m4.markdown(f"""<div class="kpi-card"><div class="kpi-label">Surcharge thermique 2040 ({scen_choice})</div>
-        <div class="kpi-val" style="color:#dc2626;">+{delta_t_mnt:.2f} °C</div>
-        <div class="kpi-sub">Tmax normale : {norm_sub['Temp_Max_C']:.1f} °C</div></div>""", unsafe_allow_html=True)
-
-    st.markdown("""<div class="method-note">
-    ℹ️ <b>Double fardeau sanitaire en RDC :</b> En plus des maladies infectieuses climato-sensibles (choléra, paludisme), 
-    la hausse des températures maximales et l'allongement des épisodes secs accentuent les <b>Maladies Non Transmissibles (MNT)</b> : 
-    déshydratation et insuffisance rénale chronique, décompensation cardiovasculaire (hypertension, AVC) et affections respiratoires liées aux poussières et feux de brousse.
-    </div>""", unsafe_allow_html=True)
-
-    cm1, cm2 = st.columns([1.05, 1.15])
-    with cm1:
-        st.markdown("**Cartographie de la vulnérabilité Climat–MNT (26 provinces)**")
-        fig_mnt_map = px.choropleth_map(
-            df_mnt, geojson=geojson, locations="Province", featureidkey="properties.NAME_1",
-            color="Score_MNT", color_continuous_scale="OrRd", range_color=[0.2, 0.85],
-            map_style="carto-positron", zoom=3.6, center={"lat": -2.8, "lon": 23.6}, opacity=0.82
-        )
-        fig_mnt_map.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=480)
-        st.plotly_chart(fig_mnt_map, use_container_width=True)
-
-    with cm2:
-        st.markdown("**Composantes du risque MNT par province (Cardio-Rénal · Respiratoire)**")
-        df_mnt_sorted = df_mnt.sort_values("Score_MNT", ascending=True)
-        fig_mnt_bar = go.Figure()
-        fig_mnt_bar.add_trace(go.Bar(
-            y=df_mnt_sorted["Province"], x=df_mnt_sorted["Risque_Cardio_Renal"],
-            name="Stress thermique (Cardio-Rénal)", orientation="h", marker_color="#dc2626"
-        ))
-        fig_mnt_bar.add_trace(go.Bar(
-            y=df_mnt_sorted["Province"], x=df_mnt_sorted["Risque_Respiratoire"],
-            name="Sécheresse & poussières (Respiratoire)", orientation="h", marker_color="#d97706"
-        ))
-        fig_mnt_bar.update_layout(
-            barmode="stack", height=500, margin={"r":10,"t":10,"l":10,"b":20},
-            xaxis_title="Indice combiné de vulnérabilité MNT",
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0)
-        )
-        st.plotly_chart(fig_mnt_bar, use_container_width=True)
-
-    st.markdown(f"**Trajectoire prospective de l'exposition thermique liée aux MNT (2026–2040) — {prov_sel}**")
-    fig_mnt_proj = go.Figure()
-    base_t = norm_sub["Temp_Moy_C"]
-    fig_mnt_proj.add_trace(go.Scatter(
-        x=proj_245["Annee"],
-        y=((proj_245["Temp_Proj_C"] - base_t) * 15) + 100,
-        name="CMIP6 SSP2-4.5 (modéré)", line=dict(color="#059669", width=3)
-    ))
-    fig_mnt_proj.add_trace(go.Scatter(
-        x=proj_585["Annee"],
-        y=((proj_585["Temp_Proj_C"] - base_t) * 15) + 100,
-        name="CMIP6 SSP5-8.5 (critique)", line=dict(color="#dc2626", width=3, dash="dot")
-    ))
-    fig_mnt_proj.add_hline(y=100, line_dash="dash", line_color="#64748b", annotation_text="Référence 1991–2020 (Base 100)")
-    fig_mnt_proj.update_layout(
-        height=340, yaxis_title="Indice d'exposition thermique (Base 100)",
-        margin={"r":20,"t":20,"l":10,"b":20}
+    # --- SOUS-NAVIGATION RICHE ---
+    sub_mnt = st.radio(
+        "EXPLORER L'OBSERVATOIRE CLIMAT & MNT :",
+        [
+            "Vue d'ensemble",
+            "Fardeau & Classement",
+            "Chaleur & Cardio-Rénal",
+            "Qualité de l'air & Respiratoire",
+            "Risques croisés",
+            "Outils & Alertes"
+        ],
+        horizontal=True
     )
-    st.plotly_chart(fig_mnt_proj, use_container_width=True)
+    st.markdown("---")
 
-    csv_mnt = df_mnt[["Province", "Temp_Moy_C", "Temp_Max_C", "Sen_Temp", "Risque_Cardio_Renal", "Risque_Respiratoire", "Score_MNT"]].to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
-    st.download_button(
-        label="📥 Télécharger la base provinciale Climat & MNT (CSV)",
-        data=csv_mnt,
-        file_name="Atlas_RDC_Climat_MNT_26_Provinces.csv",
-        mime="text/csv"
-    )
+    # --- 1. VUE D'ENSEMBLE ---
+    if sub_mnt == "Vue d'ensemble":
+        k1, k2, k3, k4 = st.columns(4)
+        k1.markdown(f"""<div class="kpi-card"><div class="kpi-label">Score Vulnérabilité Climat–MNT</div>
+            <div class="kpi-val">{score_mnt_val:.2f} / 1.0</div>
+            <div class="kpi-sub">Indice composite thermique & sec</div></div>""", unsafe_allow_html=True)
+        k2.markdown(f"""<div class="kpi-card"><div class="kpi-label">Niveau de Vigilance Chaleur</div>
+            <div class="kpi-val" style="color:{vig_color};">{vig_label}</div>
+            <div class="kpi-sub">Risque AVC, hypertension & rénal</div></div>""", unsafe_allow_html=True)
+        k3.markdown(f"""<div class="kpi-card"><div class="kpi-label">Indice de Chaleur Ressentie (Est.)</div>
+            <div class="kpi-val">{mnt_cur['Indice_Chaleur_Estime']:.1f} °C</div>
+            <div class="kpi-sub">Tmax normale : {norm_sub['Temp_Max_C']:.1f} °C</div></div>""", unsafe_allow_html=True)
+        k4.markdown(f"""<div class="kpi-card"><div class="kpi-label">Surcharge Thermique 2040 ({scen_choice})</div>
+            <div class="kpi-val" style="color:#dc2626;">+{delta_t_mnt:.2f} °C</div>
+            <div class="kpi-sub">Tendance : {norm_sub['Sen_Temp']:+.2f} °C/déc.</div></div>""", unsafe_allow_html=True)
+
+        st.markdown("<br>", unsafe_allow_html=True)
+        c1, c2 = st.columns([1.05, 1.15])
+        with c1:
+            st.markdown("**Cartographie de la vulnérabilité Climat–MNT (26 provinces)**")
+            fig_m_map = px.choropleth_map(
+                df_mnt, geojson=geojson, locations="Province", featureidkey="properties.NAME_1",
+                color="Score_MNT", color_continuous_scale="OrRd", range_color=[0.2, 0.85],
+                map_style="carto-positron", zoom=3.6, center={"lat": -2.8, "lon": 23.6}, opacity=0.84
+            )
+            fig_m_map.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=470)
+            st.plotly_chart(fig_m_map, use_container_width=True)
+        with c2:
+            st.markdown("**Profil sanitaire comparé : Climat & MNT (Radar multi-aléas)**")
+            categories = ["Cardio-Rénal", "Respiratoire", "Inondations/Hydrique", "Stress Thermique", "Sécheresse"]
+            vals_sel = [
+                mnt_cur["Risque_Cardio_Renal"], mnt_cur["Risque_Respiratoire"],
+                mnt_cur["Risque_Hydrique_Inond"], mnt_cur["Score_Thermique"], mnt_cur["Score_Secheresse"]
+            ]
+            vals_nat = [
+                df_mnt["Risque_Cardio_Renal"].mean(), df_mnt["Risque_Respiratoire"].mean(),
+                df_mnt["Risque_Hydrique_Inond"].mean(), df_mnt["Score_Thermique"].mean(), df_mnt["Score_Secheresse"].mean()
+            ]
+            fig_radar = go.Figure()
+            fig_radar.add_trace(go.Scatterpolar(r=vals_sel + [vals_sel[0]], theta=categories + [categories[0]], fill='toself', name=prov_sel, line_color="#dc2626"))
+            fig_radar.add_trace(go.Scatterpolar(r=vals_nat + [vals_nat[0]], theta=categories + [categories[0]], fill='toself', name="Moyenne RDC", line_color="#1d5fa7"))
+            fig_radar.update_layout(polar=dict(radialaxis=dict(visible=True, range=[0, 1])), height=470, margin={"r":30,"t":30,"l":30,"b":20})
+            st.plotly_chart(fig_radar, use_container_width=True)
+
+    # --- 2. FARDEAU & CLASSEMENT ---
+    elif sub_mnt == "Fardeau & Classement":
+        st.markdown("**Double fardeau sanitaire : composantes Cardio-Rénale et Respiratoire par province**")
+        df_mnt_s = df_mnt.sort_values("Score_MNT", ascending=True)
+        fig_b = go.Figure()
+        fig_b.add_trace(go.Bar(y=df_mnt_s["Province"], x=df_mnt_s["Risque_Cardio_Renal"], name="Stress thermique (Cardio-Rénal)", orientation="h", marker_color="#dc2626"))
+        fig_b.add_trace(go.Bar(y=df_mnt_s["Province"], x=df_mnt_s["Risque_Respiratoire"], name="Sécheresse & poussières (Respiratoire)", orientation="h", marker_color="#d97706"))
+        fig_b.update_layout(barmode="stack", height=580, margin={"r":10,"t":10,"l":10,"b":20}, xaxis_title="Score combiné", legend=dict(orientation="h", y=1.02))
+        st.plotly_chart(fig_b, use_container_width=True)
+
+        st.markdown("**Top 10 des provinces prioritaires pour la prévention Climat–MNT**")
+        top10 = df_mnt.sort_values("Score_MNT", ascending=False).head(10)[
+            ["Province", "Temp_Max_C", "Sen_Temp", "Risque_Cardio_Renal", "Risque_Respiratoire", "Score_MNT"]
+        ].reset_index(drop=True)
+        st.dataframe(top10, use_container_width=True)
+
+    # --- 3. CHALEUR & CARDIO-RÉNAL ---
+    elif sub_mnt == "Chaleur & Cardio-Rénal":
+        st.markdown(f"**Trajectoire prospective d'exposition thermique et stress cardio-rénal (2026–2040) — {prov_sel}**")
+        base_t = norm_sub["Temp_Moy_C"]
+        fig_cp = go.Figure()
+        fig_cp.add_trace(go.Scatter(x=proj_245["Annee"], y=((proj_245["Temp_Proj_C"] - base_t) * 15) + 100, name="CMIP6 SSP2-4.5 (modéré)", line=dict(color="#059669", width=3)))
+        fig_cp.add_trace(go.Scatter(x=proj_585["Annee"], y=((proj_585["Temp_Proj_C"] - base_t) * 15) + 100, name="CMIP6 SSP5-8.5 (critique)", line=dict(color="#dc2626", width=3, dash="dot")))
+        fig_cp.add_hline(y=100, line_dash="dash", line_color="#64748b", annotation_text="Référence 1991–2020 (Base 100)")
+        fig_cp.update_layout(height=390, yaxis_title="Indice de stress thermique (Base 100)")
+        st.plotly_chart(fig_cp, use_container_width=True)
+
+        st.markdown("**Évolution historique des températures moyennes (1981–2024)**")
+        fig_hm = go.Figure()
+        fig_hm.add_trace(go.Scatter(x=hist_sub["Annee"], y=hist_sub["Temp_Moy_C"], mode="lines+markers", line=dict(color="#dc2626", width=2.5), name="Température moyenne (°C)"))
+        fig_hm.add_hline(y=norm_sub["Temp_Moy_C"], line_dash="dash", line_color="#0f172a", annotation_text="Normale 1991–2020")
+        fig_hm.update_layout(height=340)
+        st.plotly_chart(fig_hm, use_container_width=True)
+
+    # --- 4. QUALITÉ DE L'AIR & RESPIRATOIRE ---
+    elif sub_mnt == "Qualité de l'air & Respiratoire":
+        st.markdown("**Proxy climatique de vulnérabilité respiratoire (Déficit hydrique, poussières & feux de brousse)**")
+        fig_resp = px.scatter(
+            df_mnt, x="Precip_mm", y="Temp_Max_C", size="Risque_Respiratoire",
+            color="Score_MNT", hover_name="Province", color_continuous_scale="OrRd",
+            labels={"Precip_mm": "Pluie annuelle normale (mm)", "Temp_Max_C": "Température max. (°C)"},
+            title="Identification des foyers chauds et secs (risque asthme / BPCO / fumées)"
+        )
+        fig_resp.update_layout(height=480)
+        st.plotly_chart(fig_resp, use_container_width=True)
+
+    # --- 5. RISQUES CROISÉS ---
+    elif sub_mnt == "Risques croisés":
+        st.markdown("**Matrice des risques croisés : Maladies Infectieuses (Inondations) vs MNT (Chaleur/Sécheresse)**")
+        fig_cross = px.scatter(
+            df_mnt, x="Risque_Hydrique_Inond", y="Score_MNT", text="Province",
+            size="Score_Composite", color="Score_MNT", color_continuous_scale="Turbo",
+            labels={"Risque_Hydrique_Inond": "Risque hydrique & inondations (Choléra)", "Score_MNT": "Risque Climat–MNT (Cardio-Rénal & Respiratoire)"},
+            title="Double fardeau sanitaire : croisement Infectieux × MNT (26 provinces)"
+        )
+        fig_cross.update_traces(textposition="top center")
+        fig_cross.update_layout(height=540)
+        st.plotly_chart(fig_cross, use_container_width=True)
+
+    # --- 6. OUTILS & ALERTES ---
+    elif sub_mnt == "Outils & Alertes":
+        st.markdown(f"**Bulletin d'alerte sanitaire et recommandations préventives — {prov_sel}**")
+        col_a1, col_a2 = st.columns(2)
+        with col_a1:
+            st.info(f"""
+            **Recommandations pour les structures de santé ({vig_label}) :**
+            - **Patients hypertendus / cardiaques :** Adapter la surveillance tensionnelle lors des pics > 34 °C et renforcer la prévention de la déshydratation.
+            - **Patients rénaux / diabétiques :** Suivi accru de la fonction rénale et de l'équilibre hydrique en période chaude et sèche.
+            - **Patients asthmatiques / BPCO :** Prévention lors des épisodes de poussières et de feux de brousse saisonniers.
+            """)
+        with col_a2:
+            csv_mnt = df_mnt[["Province", "Temp_Moy_C", "Temp_Max_C", "Sen_Temp", "Risque_Cardio_Renal", "Risque_Respiratoire", "Risque_Hydrique_Inond", "Score_MNT"]].to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
+            st.download_button(
+                label="📥 Télécharger la base complète Climat & MNT (CSV)",
+                data=csv_mnt,
+                file_name="Atlas_RDC_Climat_MNT_26_Provinces.csv",
+                mime="text/csv",
+                use_container_width=True
+            )
 
 st.markdown("---")
 st.markdown("""
