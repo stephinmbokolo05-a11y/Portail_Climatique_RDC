@@ -424,7 +424,7 @@ with tabs[5]:
         )
 
 # ==============================================================================
-# ONGLET 7 : CLIMAT & MNT (VERSION ENRICHIE — STYLE ÉDITORIAL & MULTI-VISUALISATIONS)
+# ONGLET 7 : CLIMAT & MNT (VERSION ENRICHIE + CARTES DANS CHAQUE SOUS-SECTION)
 # ==============================================================================
 with tabs[6]:
     # --- CALCUL DES INDICES MNT POUR LES 26 PROVINCES ---
@@ -439,7 +439,13 @@ with tabs[6]:
     df_mnt["Score_MNT"] = (
         0.55 * df_mnt["Risque_Cardio_Renal"] + 0.45 * df_mnt["Risque_Respiratoire"]
     )
+    df_mnt["Score_Risque_Croise"] = (
+        0.50 * df_mnt["Score_MNT"] + 0.50 * df_mnt["Risque_Hydrique_Inond"]
+    )
     df_mnt["Indice_Chaleur_Estime"] = (df_mnt["Temp_Max_C"] + 1.8).round(1)
+    df_mnt["Niveau_Alerte"] = df_mnt["Score_MNT"].apply(
+        lambda x: "CRITIQUE" if x >= 0.65 else ("VIGILANCE" if x >= 0.45 else "MODÉRÉ")
+    )
 
     if prov_sel == "Ensemble de la RDC":
         mnt_cur = df_mnt.mean(numeric_only=True)
@@ -585,7 +591,7 @@ with tabs[6]:
         fig_b = go.Figure()
         fig_b.add_trace(go.Bar(y=df_mnt_s["Province"], x=df_mnt_s["Risque_Cardio_Renal"], name="Stress thermique (Cardio-Rénal)", orientation="h", marker_color="#dc2626"))
         fig_b.add_trace(go.Bar(y=df_mnt_s["Province"], x=df_mnt_s["Risque_Respiratoire"], name="Sécheresse & poussières (Respiratoire)", orientation="h", marker_color="#d97706"))
-        fig_b.update_layout(barmode="stack", height=580, margin={"r":10,"t":10,"l":10,"b":20}, xaxis_title="Score combiné", legend=dict(orientation="h", y=1.02))
+        fig_b.update_layout(barmode="stack", height=560, margin={"r":10,"t":10,"l":10,"b":20}, xaxis_title="Score combiné", legend=dict(orientation="h", y=1.02))
         st.plotly_chart(fig_b, use_container_width=True)
 
         st.markdown("**Top 10 des provinces prioritaires pour la prévention Climat–MNT**")
@@ -593,6 +599,16 @@ with tabs[6]:
             ["Province", "Temp_Max_C", "Sen_Temp", "Risque_Cardio_Renal", "Risque_Respiratoire", "Score_MNT"]
         ].reset_index(drop=True)
         st.dataframe(top10, use_container_width=True)
+
+        st.markdown("**Carte du fardeau global Climat–MNT (Score combiné par province)**")
+        fig_map_fardeau = px.choropleth_map(
+            df_mnt, geojson=geojson, locations="Province", featureidkey="properties.NAME_1",
+            color="Score_MNT", color_continuous_scale="YlOrRd", range_color=[0.2, 0.85],
+            hover_data=["Risque_Cardio_Renal", "Risque_Respiratoire", "Niveau_Alerte"],
+            map_style="carto-positron", zoom=3.8, center={"lat": -2.8, "lon": 23.6}, opacity=0.84
+        )
+        fig_map_fardeau.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=480)
+        st.plotly_chart(fig_map_fardeau, use_container_width=True)
 
     # --- 3. CHALEUR & CARDIO-RÉNAL ---
     elif sub_mnt == "Chaleur & Cardio-Rénal":
@@ -602,7 +618,7 @@ with tabs[6]:
         fig_cp.add_trace(go.Scatter(x=proj_245["Annee"], y=((proj_245["Temp_Proj_C"] - base_t) * 15) + 100, name="CMIP6 SSP2-4.5 (modéré)", line=dict(color="#059669", width=3)))
         fig_cp.add_trace(go.Scatter(x=proj_585["Annee"], y=((proj_585["Temp_Proj_C"] - base_t) * 15) + 100, name="CMIP6 SSP5-8.5 (critique)", line=dict(color="#dc2626", width=3, dash="dot")))
         fig_cp.add_hline(y=100, line_dash="dash", line_color="#64748b", annotation_text="Référence 1991–2020 (Base 100)")
-        fig_cp.update_layout(height=390, yaxis_title="Indice de stress thermique (Base 100)")
+        fig_cp.update_layout(height=380, yaxis_title="Indice de stress thermique (Base 100)")
         st.plotly_chart(fig_cp, use_container_width=True)
 
         st.markdown("**Évolution historique des températures moyennes (1981–2024)**")
@@ -611,6 +627,16 @@ with tabs[6]:
         fig_hm.add_hline(y=norm_sub["Temp_Moy_C"], line_dash="dash", line_color="#0f172a", annotation_text="Normale 1991–2020")
         fig_hm.update_layout(height=340)
         st.plotly_chart(fig_hm, use_container_width=True)
+
+        st.markdown("**Carte du risque thermique Cardio-Rénal (26 provinces)**")
+        fig_map_cardio = px.choropleth_map(
+            df_mnt, geojson=geojson, locations="Province", featureidkey="properties.NAME_1",
+            color="Risque_Cardio_Renal", color_continuous_scale="Reds", range_color=[0.1, 0.95],
+            hover_data=["Temp_Max_C", "Indice_Chaleur_Estime", "Sen_Temp"],
+            map_style="carto-positron", zoom=3.8, center={"lat": -2.8, "lon": 23.6}, opacity=0.84
+        )
+        fig_map_cardio.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=480)
+        st.plotly_chart(fig_map_cardio, use_container_width=True)
 
     # --- 4. QUALITÉ DE L'AIR & RESPIRATOIRE ---
     elif sub_mnt == "Qualité de l'air & Respiratoire":
@@ -621,8 +647,18 @@ with tabs[6]:
             labels={"Precip_mm": "Pluie annuelle normale (mm)", "Temp_Max_C": "Température max. (°C)"},
             title="Identification des foyers chauds et secs (risque asthme / BPCO / fumées)"
         )
-        fig_resp.update_layout(height=480)
+        fig_resp.update_layout(height=460)
         st.plotly_chart(fig_resp, use_container_width=True)
+
+        st.markdown("**Carte de la vulnérabilité respiratoire (Sécheresse, poussières & feux)**")
+        fig_map_resp = px.choropleth_map(
+            df_mnt, geojson=geojson, locations="Province", featureidkey="properties.NAME_1",
+            color="Risque_Respiratoire", color_continuous_scale="YlOrBr", range_color=[0.1, 0.95],
+            hover_data=["Precip_mm", "Temp_Max_C"],
+            map_style="carto-positron", zoom=3.8, center={"lat": -2.8, "lon": 23.6}, opacity=0.84
+        )
+        fig_map_resp.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=480)
+        st.plotly_chart(fig_map_resp, use_container_width=True)
 
     # --- 5. RISQUES CROISÉS ---
     elif sub_mnt == "Risques croisés":
@@ -634,8 +670,18 @@ with tabs[6]:
             title="Double fardeau sanitaire : croisement Infectieux × MNT (26 provinces)"
         )
         fig_cross.update_traces(textposition="top center")
-        fig_cross.update_layout(height=540)
+        fig_cross.update_layout(height=520)
         st.plotly_chart(fig_cross, use_container_width=True)
+
+        st.markdown("**Carte du double fardeau sanitaire croisé (Infectieux × MNT)**")
+        fig_map_cross = px.choropleth_map(
+            df_mnt, geojson=geojson, locations="Province", featureidkey="properties.NAME_1",
+            color="Score_Risque_Croise", color_continuous_scale="Turbo", range_color=[0.2, 0.85],
+            hover_data=["Risque_Hydrique_Inond", "Score_MNT", "Niveau_Alerte"],
+            map_style="carto-positron", zoom=3.8, center={"lat": -2.8, "lon": 23.6}, opacity=0.84
+        )
+        fig_map_cross.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=480)
+        st.plotly_chart(fig_map_cross, use_container_width=True)
 
     # --- 6. OUTILS & ALERTES ---
     elif sub_mnt == "Outils & Alertes":
@@ -649,7 +695,11 @@ with tabs[6]:
             - **Patients asthmatiques / BPCO :** Prévention lors des épisodes de poussières et de feux de brousse saisonniers.
             """)
         with col_a2:
-            csv_mnt = df_mnt[["Province", "Temp_Moy_C", "Temp_Max_C", "Sen_Temp", "Risque_Cardio_Renal", "Risque_Respiratoire", "Risque_Hydrique_Inond", "Score_MNT"]].to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
+            csv_mnt = df_mnt[[
+                "Province", "Temp_Moy_C", "Temp_Max_C", "Sen_Temp",
+                "Risque_Cardio_Renal", "Risque_Respiratoire",
+                "Risque_Hydrique_Inond", "Score_MNT", "Score_Risque_Croise", "Niveau_Alerte"
+            ]].to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
             st.download_button(
                 label="📥 Télécharger la base complète Climat & MNT (CSV)",
                 data=csv_mnt,
@@ -657,6 +707,18 @@ with tabs[6]:
                 mime="text/csv",
                 use_container_width=True
             )
+
+        st.markdown("**Carte des niveaux d'alerte sanitaire par province (Climat–MNT)**")
+        fig_map_alerte = px.choropleth_map(
+            df_mnt, geojson=geojson, locations="Province", featureidkey="properties.NAME_1",
+            color="Niveau_Alerte",
+            color_discrete_map={"CRITIQUE": "#dc2626", "VIGILANCE": "#d97706", "MODÉRÉ": "#059669"},
+            category_orders={"Niveau_Alerte": ["CRITIQUE", "VIGILANCE", "MODÉRÉ"]},
+            hover_data=["Score_MNT", "Indice_Chaleur_Estime"],
+            map_style="carto-positron", zoom=3.8, center={"lat": -2.8, "lon": 23.6}, opacity=0.84
+        )
+        fig_map_alerte.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=480)
+        st.plotly_chart(fig_map_alerte, use_container_width=True)
 
 st.markdown("---")
 st.markdown("""
