@@ -1,5 +1,7 @@
 import os
 import json
+import urllib.request
+import urllib.error
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -115,7 +117,7 @@ with c_hero2:
     <div style="padding: 2.2rem 1rem 1rem 1rem; color:#475569; font-size:0.95rem; line-height:1.5;">
         Observations satellitaires et réanalyses <b>CHIRPS & ERA5-Land (1981–2024)</b> et projections multi-modèles 
         <b>NASA NEX-GDDP-CMIP6 (SSP2-4.5 & SSP5-8.5, 2026–2040)</b> pour les 26 provinces de la RDC. 
-        Indices climatiques, pentes de Theil-Sen testées par Mann-Kendall, scores composites de risque et analyse sectorielle (One Health, MNT & Sécurité Alimentaire).
+        Indices climatiques, pentes de Theil-Sen testées par Mann-Kendall, scores composites de risque et analyse sectorielle (One Health, MNT, Sécurité Alimentaire & Météo IA).
     </div>
     """, unsafe_allow_html=True)
 
@@ -130,7 +132,7 @@ with st.container(border=True):
     with top_ctrl2:
         scen_choice = st.radio("SCÉNARIO CMIP6 (2026–2040)", ["SSP2-4.5", "SSP5-8.5"], horizontal=True)
     with top_ctrl3:
-        st.markdown(f"<div style='text-align:right; font-size:0.82rem; color:#64748b; padding-top:1rem;'>26 provinces · 60 ans (1981–2040)<br>Normale de référence 1991–2020 · v2.7</div>", unsafe_allow_html=True)
+        st.markdown(f"<div style='text-align:right; font-size:0.82rem; color:#64748b; padding-top:1rem;'>26 provinces · 60 ans (1981–2040)<br>Normale de référence 1991–2020 · v2.8</div>", unsafe_allow_html=True)
 
     st.markdown("<div style='font-size:0.78rem; font-weight:700; color:#1d5fa7; margin-top:0.5rem;'>ÉCHELLE D'ANALYSE (CLIQUER SUR UN TERRITOIRE)</div>", unsafe_allow_html=True)
     territoires = ["Ensemble de la RDC"] + sorted(df_atlas["Province"].unique().tolist())
@@ -173,7 +175,8 @@ tabs = st.tabs([
     "CLIMAT & SANTÉ",
     "MÉTHODES & EXPORTS",
     "CLIMAT & MNT",
-    "SÉCURITÉ ALIMENTAIRE"
+    "SÉCURITÉ ALIMENTAIRE",
+    "MÉTÉO & ALERTES IA"
 ])
 
 # ==============================================================================
@@ -428,7 +431,6 @@ with tabs[5]:
 # ONGLET 7 : CLIMAT & MNT (VERSION ENRICHIE + CARTES DANS CHAQUE SOUS-SECTION)
 # ==============================================================================
 with tabs[6]:
-    # --- CALCUL DES INDICES MNT POUR LES 26 PROVINCES ---
     df_mnt = df_atlas.copy()
     df_mnt["Risque_Cardio_Renal"] = (
         0.55 * df_mnt["Score_Thermique"] + 0.45 * df_mnt["Sen_Temp"].rank(pct=True)
@@ -463,7 +465,6 @@ with tabs[6]:
     else:
         vig_label, vig_color = "MODÉRÉ", "#059669"
 
-    # --- BANDEAU HÉROS AUX COULEURS DE LA RDC (BLEU / JAUNE / ROUGE) ---
     st.markdown(f"""
     <div style="background: linear-gradient(135deg, #003366 0%, #0b4f8c 55%, #1d5fa7 100%);
                 color: white; padding: 1.5rem 2rem; border-radius: 12px; margin-bottom: 0.4rem;">
@@ -485,7 +486,6 @@ with tabs[6]:
     </div>
     """, unsafe_allow_html=True)
 
-    # --- CARTE CAUSALE "ANTICIPER, C'EST SOIGNER AVANT" (5 ÉTAPES) ---
     st.markdown("""
     <div style="background: linear-gradient(120deg, #0f172a 0%, #1e3a5f 60%, #785a10 100%);
                 padding: 1.3rem 1.5rem; border-radius: 12px; margin: 0.8rem 0 1.2rem 0; color: white;">
@@ -526,7 +526,6 @@ with tabs[6]:
     </div>
     """, unsafe_allow_html=True)
 
-    # --- SOUS-NAVIGATION RICHE ---
     sub_mnt = st.radio(
         "EXPLORER L'OBSERVATOIRE CLIMAT & MNT :",
         [
@@ -541,7 +540,6 @@ with tabs[6]:
     )
     st.markdown("---")
 
-    # --- 1. VUE D'ENSEMBLE ---
     if sub_mnt == "Vue d'ensemble":
         k1, k2, k3, k4 = st.columns(4)
         k1.markdown(f"""<div class="kpi-card"><div class="kpi-label">Score Vulnérabilité Climat–MNT</div>
@@ -585,7 +583,6 @@ with tabs[6]:
             fig_radar.update_layout(polar=dict(radialaxis=dict(visible=True, range=[0, 1])), height=470, margin={"r":30,"t":30,"l":30,"b":20})
             st.plotly_chart(fig_radar, use_container_width=True)
 
-    # --- 2. FARDEAU & CLASSEMENT ---
     elif sub_mnt == "Fardeau & Classement":
         st.markdown("**Double fardeau sanitaire : composantes Cardio-Rénale et Respiratoire par province**")
         df_mnt_s = df_mnt.sort_values("Score_MNT", ascending=True)
@@ -611,7 +608,6 @@ with tabs[6]:
         fig_map_fardeau.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=480)
         st.plotly_chart(fig_map_fardeau, use_container_width=True)
 
-    # --- 3. CHALEUR & CARDIO-RÉNAL ---
     elif sub_mnt == "Chaleur & Cardio-Rénal":
         st.markdown(f"**Trajectoire prospective d'exposition thermique et stress cardio-rénal (2026–2040) — {prov_sel}**")
         base_t = norm_sub["Temp_Moy_C"]
@@ -639,7 +635,6 @@ with tabs[6]:
         fig_map_cardio.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=480)
         st.plotly_chart(fig_map_cardio, use_container_width=True)
 
-    # --- 4. QUALITÉ DE L'AIR & RESPIRATOIRE ---
     elif sub_mnt == "Qualité de l'air & Respiratoire":
         st.markdown("**Proxy climatique de vulnérabilité respiratoire (Déficit hydrique, poussières & feux de brousse)**")
         fig_resp = px.scatter(
@@ -661,7 +656,6 @@ with tabs[6]:
         fig_map_resp.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=480)
         st.plotly_chart(fig_map_resp, use_container_width=True)
 
-    # --- 5. RISQUES CROISÉS ---
     elif sub_mnt == "Risques croisés":
         st.markdown("**Matrice des risques croisés : Maladies Infectieuses (Inondations) vs MNT (Chaleur/Sécheresse)**")
         fig_cross = px.scatter(
@@ -684,7 +678,6 @@ with tabs[6]:
         fig_map_cross.update_layout(margin={"r":0,"t":10,"l":0,"b":0}, height=480)
         st.plotly_chart(fig_map_cross, use_container_width=True)
 
-    # --- 6. OUTILS & ALERTES ---
     elif sub_mnt == "Outils & Alertes":
         st.markdown(f"**Bulletin d'alerte sanitaire et recommandations préventives — {prov_sel}**")
         col_a1, col_a2 = st.columns(2)
@@ -725,7 +718,6 @@ with tabs[6]:
 # ONGLET 8 : RISQUE D'INSÉCURITÉ ALIMENTAIRE & CHANGEMENT CLIMATIQUE
 # ==============================================================================
 with tabs[7]:
-    # --- CALCUL DES INDICES AGRO-CLIMATIQUES (26 PROVINCES) ---
     df_food = df_atlas.copy()
     df_food["Stress_Hydrique_Agri"] = (
         0.65 * df_food["Score_Secheresse"] + 0.35 * (1 - df_food["Precip_mm"].rank(pct=True))
@@ -759,7 +751,6 @@ with tabs[7]:
     delta_p_food = ((proj_sub["Precip_Proj_mm"].mean() - norm_sub["Precip_mm"]) / norm_sub["Precip_mm"]) * 100
     delta_t_food = proj_sub["Temp_Proj_C"].iloc[-1] - norm_sub["Temp_Moy_C"]
 
-    # --- BANDEAU HÉROS ---
     st.markdown(f"""
     <div style="background: linear-gradient(135deg, #14532d 0%, #166534 55%, #0f766e 100%);
                 color: white; padding: 1.5rem 2rem; border-radius: 12px; margin-bottom: 0.6rem;">
@@ -776,7 +767,6 @@ with tabs[7]:
     </div>
     """, unsafe_allow_html=True)
 
-    # --- KPIs ---
     fk1, fk2, fk3, fk4 = st.columns(4)
     fk1.markdown(f"""<div class="kpi-card"><div class="kpi-label">Score Risque Insécurité Alimentaire</div>
         <div class="kpi-val">{score_food_val:.2f} / 1.0</div>
@@ -793,7 +783,6 @@ with tabs[7]:
 
     st.markdown("<br>", unsafe_allow_html=True)
 
-    # --- CARTE + BARRES EMPILÉES ---
     cf1, cf2 = st.columns([1.05, 1.15])
     with cf1:
         st.markdown("**Carte du risque d'insécurité alimentaire climatique (26 provinces)**")
@@ -820,7 +809,6 @@ with tabs[7]:
         )
         st.plotly_chart(fig_fbar, use_container_width=True)
 
-    # --- SOUS-SECTION : ZOOM SUR CHAQUE FACTEUR CLIMATIQUE (CARTES & FIGURES) ---
     st.markdown("---")
     st.markdown("### Analyse détaillée des 3 facteurs climatiques pesant sur les récoltes")
     st.caption("Sélectionnez un facteur pour afficher sa carte choroplèthe dédiée, le classement des 26 provinces et son graphique explicatif.")
@@ -831,7 +819,6 @@ with tabs[7]:
         "3. Inondations / Pertes post-récolte (25%)"
     ])
 
-    # --- FACTEUR 1 : STRESS HYDRIQUE / SÉCHERESSE ---
     with f_tabs[0]:
         col_s1, col_s2 = st.columns([1.05, 1.15])
         with col_s1:
@@ -866,7 +853,6 @@ with tabs[7]:
         fig_scat_sec.update_layout(height=360)
         st.plotly_chart(fig_scat_sec, use_container_width=True)
 
-    # --- FACTEUR 2 : CHOC THERMIQUE ---
     with f_tabs[1]:
         col_t1, col_t2 = st.columns([1.05, 1.15])
         with col_t1:
@@ -901,7 +887,6 @@ with tabs[7]:
         fig_scat_th.update_layout(height=360)
         st.plotly_chart(fig_scat_th, use_container_width=True)
 
-    # --- FACTEUR 3 : INONDATIONS / PERTES POST-RÉCOLTE ---
     with f_tabs[2]:
         col_i1, col_i2 = st.columns([1.05, 1.15])
         with col_i1:
@@ -936,7 +921,6 @@ with tabs[7]:
         fig_scat_in.update_layout(height=360)
         st.plotly_chart(fig_scat_in, use_container_width=True)
 
-    # --- MATRICE + TRAJECTOIRE PROSPECTIVE ---
     cm_f1, cm_f2 = st.columns(2)
     with cm_f1:
         st.markdown("**Matrice agro-climatique : Pluviométrie vs Température max.**")
@@ -967,7 +951,6 @@ with tabs[7]:
         fig_fline.update_layout(height=420, yaxis_title="Indice de pression (Base 100)")
         st.plotly_chart(fig_fline, use_container_width=True)
 
-    # --- EXPORT CSV ---
     csv_food = df_food[[
         "Province", "Precip_mm", "Temp_Max_C", "Stress_Hydrique_Agri",
         "Choc_Thermique_Agri", "Destruction_Recoltes_Inond", "Score_Insecurite_Alim", "Statut_Agri"
@@ -979,13 +962,166 @@ with tabs[7]:
         mime="text/csv"
     )
 
+# ==============================================================================
+# ONGLET 9 : MÉTÉO EN DIRECT (7 JOURS) & AGENT IA D'ALERTES (2026–2040)
+# ==============================================================================
+with tabs[8]:
+    st.markdown(f"<div class='section-title'>Météo en Direct (7 jours) & Agent IA d'Alertes — {prov_sel}</div>", unsafe_allow_html=True)
+    st.caption("Prévisions journalières en temps réel via Open-Meteo (sans clé API) croisées avec les risques MNT, Sécurité Alimentaire et projections CMIP6 2026–2040.")
+
+    # Coordonnées des chefs-lieux des 26 provinces de la RDC
+    coords_rdc = {
+        "Ensemble de la RDC": ("Kinshasa (Réf.)", -4.3276, 15.3136),
+        "Bas-Uele": ("Buta", 2.7858, 24.7299),
+        "Équateur": ("Mbandaka", 0.0487, 18.2603),
+        "Haut-Katanga": ("Lubumbashi", -11.6876, 27.5026),
+        "Haut-Lomami": ("Kamina", -8.7351, 24.9979),
+        "Haut-Uele": ("Isiro", 2.7739, 27.6160),
+        "Ituri": ("Bunia", 1.5594, 30.2522),
+        "Kasaï": ("Tshikapa", -6.4162, 20.8000),
+        "Kasaï-Central": ("Kananga", -5.8962, 22.4166),
+        "Kasaï-Oriental": ("Mbuji-Mayi", -6.1360, 23.5898),
+        "Kinshasa": ("Kinshasa", -4.3276, 15.3136),
+        "Kongo-Central": ("Matadi", -5.8167, 13.4500),
+        "Kwango": ("Kenge", -4.8333, 17.0333),
+        "Kwilu": ("Bandundu", -3.3169, 17.3806),
+        "Lomami": ("Kabinda", -6.1379, 24.4818),
+        "Lualaba": ("Kolwezi", -10.7148, 25.4667),
+        "Mai-Ndombe": ("Inongo", -1.9500, 18.2667),
+        "Maniema": ("Kindu", -2.9437, 25.9224),
+        "Mongala": ("Lisala", 2.1513, 21.5167),
+        "Nord-Kivu": ("Goma", -1.6792, 29.2228),
+        "Nord-Ubangi": ("Gbadolite", 4.2790, 21.0028),
+        "Sankuru": ("Lusambo", -4.9667, 23.4333),
+        "Sud-Kivu": ("Bukavu", -2.5083, 28.8608),
+        "Sud-Ubangi": ("Gemena", 3.2565, 19.7723),
+        "Tanganyika": ("Kalemie", -5.9475, 29.1947),
+        "Tshopo": ("Kisangani", 0.5153, 25.1910),
+        "Tshuapa": ("Boende", -0.2816, 20.8805),
+    }
+
+    ville_ref, lat_m, lon_m = coords_rdc.get(prov_sel, ("Kinshasa", -4.3276, 15.3136))
+
+    @st.cache_data(ttl=1800)
+    def fetch_meteo_7j(lat, lon):
+        url = (
+            f"https://api.open-meteo.com/v1/forecast?"
+            f"latitude={lat}&longitude={lon}"
+            f"&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max"
+            f"&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m"
+            f"&timezone=auto&forecast_days=7"
+        )
+        req = urllib.request.Request(url, headers={"User-Agent": "AtlasClimatiqueRDC/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    meteo_ok = False
+    try:
+        meteo_data = fetch_meteo_7j(lat_m, lon_m)
+        meteo_ok = True
+    except Exception:
+        st.warning(f"Impossible de joindre l'API Open-Meteo pour {ville_ref} pour le moment. Affichage des analyses de tendance CMIP6 ci-dessous.")
+
+    if meteo_ok:
+        cur = meteo_data["current"]
+        daily = meteo_data["daily"]
+        df_7j = pd.DataFrame({
+            "Date": daily["time"],
+            "T_Max": daily["temperature_2m_max"],
+            "T_Min": daily["temperature_2m_min"],
+            "Pluie_mm": daily["precipitation_sum"],
+            "Prob_Pluie_Pct": daily["precipitation_probability_max"]
+        })
+
+        # Bandeau météo actuelle
+        mk1, mk2, mk3, mk4 = st.columns(4)
+        mk1.markdown(f"""<div class="kpi-card"><div class="kpi-label">Température actuelle ({ville_ref})</div>
+            <div class="kpi-val">{cur['temperature_2m']:.1f} °C</div>
+            <div class="kpi-sub">Max prévu 7j : {df_7j['T_Max'].max():.1f} °C</div></div>""", unsafe_allow_html=True)
+        mk2.markdown(f"""<div class="kpi-card"><div class="kpi-label">Humidité relative</div>
+            <div class="kpi-val">{cur['relative_humidity_2m']} %</div>
+            <div class="kpi-sub">Vent : {cur['wind_speed_10m']} km/h</div></div>""", unsafe_allow_html=True)
+        mk3.markdown(f"""<div class="kpi-card"><div class="kpi-label">Cumul pluie 7 jours</div>
+            <div class="kpi-val" style="color:#1d5fa7;">{df_7j['Pluie_mm'].sum():.1f} mm</div>
+            <div class="kpi-sub">Pic journalier : {df_7j['Pluie_mm'].max():.1f} mm</div></div>""", unsafe_allow_html=True)
+
+        # Détection automatique du niveau d'alerte 7 jours
+        tmax_peak = df_7j["T_Max"].max()
+        rain_peak = df_7j["Pluie_mm"].max()
+        if tmax_peak >= 35 or rain_peak >= 35:
+            al_lbl, al_col = "ALERTE ROUGE", "#dc2626"
+        elif tmax_peak >= 32 or rain_peak >= 20:
+            al_lbl, al_col = "VIGILANCE", "#d97706"
+        else:
+            al_lbl, al_col = "NORMAL", "#059669"
+
+        mk4.markdown(f"""<div class="kpi-card"><div class="kpi-label">Alerte Météo 7 jours</div>
+            <div class="kpi-val" style="color:{al_col};">{al_lbl}</div>
+            <div class="kpi-sub">Seuil : ≥35°C ou ≥35 mm/j</div></div>""", unsafe_allow_html=True)
+
+        st.markdown("<br>", unsafe_allow_html=True)
+        cm1, cm2 = st.columns(2)
+        with cm1:
+            fig_tm = go.Figure()
+            fig_tm.add_trace(go.Scatter(x=df_7j["Date"], y=df_7j["T_Max"], mode="lines+markers", name="Temp. Max (°C)", line=dict(color="#dc2626", width=3)))
+            fig_tm.add_trace(go.Scatter(x=df_7j["Date"], y=df_7j["T_Min"], mode="lines+markers", name="Temp. Min (°C)", line=dict(color="#1d5fa7", width=2.5)))
+            fig_tm.add_hline(y=34, line_dash="dash", line_color="#ea580c", annotation_text="Seuil stress thermique (34°C)")
+            fig_tm.update_layout(title=f"Prévisions de température (7 jours) — {ville_ref}", height=360)
+            st.plotly_chart(fig_tm, use_container_width=True)
+        with cm2:
+            fig_pr = go.Figure()
+            fig_pr.add_trace(go.Bar(x=df_7j["Date"], y=df_7j["Pluie_mm"], name="Pluie prévue (mm)", marker_color="#1d5fa7"))
+            fig_pr.add_hline(y=25, line_dash="dash", line_color="#dc2626", annotation_text="Seuil pluie intense (25 mm/j)")
+            fig_pr.update_layout(title=f"Prévisions de précipitations (7 jours) — {ville_ref}", height=360, yaxis_title="mm / jour")
+            st.plotly_chart(fig_pr, use_container_width=True)
+
+        # --- AGENT IA D'ANALYSE & DE RECOMMANDATIONS ---
+        st.markdown("### 🤖 Agent IA Climatique — Bulletin d'alerte & Recommandations")
+        recommandations = []
+        if tmax_peak >= 34:
+            recommandations.append(f"🔥 **Alerte Chaleur ({tmax_peak:.1f} °C prévu) :** Risque élevé de stress thermique (hypertension, AVC, déshydratation rénale). Conseiller l'hydratation, éviter l'effort entre 11h et 16h et protéger les cultures sensibles.")
+        elif tmax_peak >= 31:
+            recommandations.append(f"🌡️ **Vigilance Chaleur ({tmax_peak:.1f} °C) :** Surveillance recommandée pour les personnes âgées et patients atteints de MNT.")
+        else:
+            recommandations.append(f"✅ **Confort thermique ({tmax_peak:.1f} °C max) :** Pas de vague de chaleur extrême attendue sur les 7 prochains jours.")
+
+        if rain_peak >= 30:
+            recommandations.append(f"🌧️ **Alerte Pluie Intense ({rain_peak:.1f} mm/j) :** Risque de ruissellement, crues localisées, érosion des sols agricoles et pics de maladies hydriques (choléra).")
+        elif rain_peak >= 15:
+            recommandations.append(f"🌦️ **Pluies modérées à soutenues ({rain_peak:.1f} mm/j) :** Favorables aux semis, mais surveiller le drainage dans les zones basses.")
+        else:
+            recommandations.append(f"☀️ **Séquence sèche ({df_7j['Pluie_mm'].sum():.1f} mm sur 7j) :** Surveiller l'humidité des sols et les risques de poussières / feux de brousse.")
+
+        delta_t_2040_ia = proj_sub["Temp_Proj_C"].iloc[-1] - norm_sub["Temp_Moy_C"]
+        st.info(
+            f"**Synthèse IA pour {prov_sel} ({ville_ref}) — Horizon immédiat (7j) & Long terme (2040)**\n\n"
+            + "\n\n".join(recommandations)
+            + f"\n\n📈 **Perspective 2026–2040 ({scen_choice}) :** Selon les modèles NASA NEX-GDDP-CMIP6, "
+            f"la température moyenne de **{prov_sel}** devrait augmenter de **+{delta_t_2040_ia:.2f} °C** d'ici 2040 "
+            f"par rapport à la normale 1991–2020, ce qui augmentera la fréquence de ces épisodes de vigilance."
+        )
+
+        csv_7j = df_7j.to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
+        st.download_button(
+            label=f"📥 Télécharger les prévisions météo 7 jours ({ville_ref}) (CSV)",
+            data=csv_7j,
+            file_name=f"Meteo_7j_{ville_ref.replace(' ', '_')}.csv",
+            mime="text/csv"
+        )
+
+    st.markdown("""<div class="method-note">
+    ℹ️ <b>Note scientifique :</b> La météo journalière précise est fiable à un horizon de <b>7 à 14 jours</b> (API Open-Meteo). 
+    À l'horizon <b>2026–2040</b>, aucune IA ne peut prédire le temps exact d'un jour donné : les projections CMIP6 fournies par cet atlas 
+    indiquent les <b>tendances, anomalies saisonnières et probabilités de jours extrêmes</b>.
+    </div>""", unsafe_allow_html=True)
+
 st.markdown("---")
 st.markdown("""
 <div style="display:flex; justify-content:space-between; align-items:center; color:#475569; font-size:0.88rem; padding-bottom:1.5rem;">
     <div>
         <b style="color:#0f172a; font-size:1rem;">Ir. MSc Stephin Mbokolo Mbaka</b><br>
         Modélisation Appliquée en Santé Globale, Changement Climatique & Sciences de l'Environnement · RDC<br>
-        <i>Source : CHIRPS v2.0 & ERA5-Land (1981–2024), Normale OMM (1991–2020), Projections NASA NEX-GDDP-CMIP6 (2026–2040).</i>
+        <i>Source : CHIRPS v2.0 & ERA5-Land (1981–2024), Normale OMM (1991–2020), Projections NASA NEX-GDDP-CMIP6 (2026–2040), Météo Open-Meteo.</i>
     </div>
 </div>
 """, unsafe_allow_html=True)
